@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BotMarket — منصة قوالب الشات بوت</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;background:#f8fafc;direction:rtl}
+  .btn{padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#0A2540;transition:all .15s}
+  .btn:hover{background:#f1f5f9}
+  .btn-primary{background:#0A2540;color:#fff;border-color:#0A2540}
+  .btn-primary:hover{background:#1a3a5c}
+  .btn-accent{background:#6366f1;color:#fff;border-color:#6366f1}
+  .btn-accent:hover{background:#4f46e5}
+  input,select{width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;outline:none;font-family:inherit;direction:rtl}
+  input:focus,select:focus{border-color:#6366f1}
+  .card{background:#fff;border:1px solid #e8ecf0;border-radius:12px;padding:16px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="notif" style="position:fixed;top:16px;left:50%;transform:translateX(-50%);padding:10px 24px;border-radius:10px;font-size:13px;font-weight:500;color:#fff;z-index:9999;display:none;box-shadow:0 4px 16px rgba(0,0,0,0.15)"></div>
+
+<script type="text/babel">
+const {useState,useEffect} = React;
+
+const TEMPLATES=[
+  {id:'t1',emoji:'🤖',title:'بوت دعم العملاء',cat:'دعم العملاء',price:29,rating:4.8,sales:342,desc:'رد تلقائي على استفسارات العملاء وتوجيههم للقسم المناسب',seller:'Ahmed Ali'},
+  {id:'t2',emoji:'🛒',title:'بوت التجارة الإلكترونية',cat:'تجارة إلكترونية',price:49,rating:4.9,sales:218,desc:'تتبع الطلبات وإرجاع المنتجات واقتراحات ذكية',seller:'Sara Mohamed'},
+  {id:'t3',emoji:'🎯',title:'بوت توليد العملاء',cat:'توليد عملاء',price:39,rating:4.7,sales:189,desc:'جمع بيانات العملاء المحتملين وتصنيفهم تلقائياً',seller:'Khalid Hassan'},
+  {id:'t4',emoji:'📅',title:'بوت حجز المواعيد',cat:'حجز مواعيد',price:35,rating:4.6,sales:156,desc:'ربط الكاليندر وتأكيد المواعيد عبر الموقع',seller:'Noor Saleh'},
+  {id:'t5',emoji:'❓',title:'بوت الأسئلة الشائعة',cat:'FAQ',price:19,rating:4.5,sales:421,desc:'إجابة فورية على الأسئلة الشائعة بدون تدخل بشري',seller:'Omar Faris'},
+  {id:'t6',emoji:'💼',title:'بوت المبيعات الذكي',cat:'مبيعات',price:59,rating:4.9,sales:134,desc:'يقنع العميل ويوجهه لإتمام الشراء بـ AI متقدم',seller:'Lina Kareem'},
+  {id:'t7',emoji:'👋',title:'بوت الاستقبال',cat:'دعم العملاء',price:25,rating:4.4,sales:287,desc:'يرحب بالزوار ويوجههم للصفحة المناسبة تلقائياً',seller:'Ahmed Ali'},
+  {id:'t8',emoji:'⭐',title:'بوت تقييم المنتجات',cat:'تجارة إلكترونية',price:29,rating:4.7,sales:98,desc:'يطلب تقييمات العملاء بعد الشراء ويحللها',seller:'Sara Mohamed'},
+];
+
+const PLANS=[
+  {id:'starter',name:'Starter',price:19,yr:190,popular:false,features:['5 قوالب شهرياً','دعم بريد إلكتروني','معاينة مباشرة','تصدير الكود']},
+  {id:'pro',name:'Pro',price:49,yr:490,popular:true,features:['قوالب غير محدودة','دعم أولوية','API مخصص','لوحة تحليلات','ربط OpenAI']},
+  {id:'agency',name:'Agency',price:99,yr:990,popular:false,features:['كل مميزات Pro','White Label','حسابات متعددة','مدير حساب مخصص']},
+];
+
+const DEMO_USERS=[
+  {id:'u1',email:'buyer@test.com',pass:'123456',name:'محمد أحمد',role:'BUYER',avatar:'م'},
+  {id:'u2',email:'seller@test.com',pass:'123456',name:'سارة محمد',role:'SELLER',avatar:'س'},
+  {id:'u3',email:'admin@test.com',pass:'123456',name:'مدير النظام',role:'ADMIN',avatar:'أ'},
+];
+
+const CATS=['الكل','دعم العملاء','تجارة إلكترونية','توليد عملاء','حجز مواعيد','FAQ','مبيعات'];
+
+function notify(msg,type='success'){
+  const n=document.getElementById('notif');
+  n.textContent=msg;
+  n.style.background=type==='error'?'#ef4444':type==='info'?'#3b82f6':'#22c55e';
+  n.style.display='block';
+  setTimeout(()=>{n.style.display='none'},3000);
+}
+
+function ls(k,d=null){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+
+// ── TEMPLATE CARD ────────────────────────────────────────
+function TplCard({t,onBuy,onCart,onView,owned}){
+  const [hover,setHover]=useState(false);
+  return(
+    <div className="card" onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)}
+      style={{cursor:'pointer',overflow:'hidden',padding:0,boxShadow:hover?'0 4px 20px rgba(0,0,0,0.1)':'none',transform:hover?'translateY(-2px)':'none',transition:'all .2s'}}>
+      <div onClick={onView} style={{background:'#f1f5f9',height:110,display:'flex',alignItems:'center',justifyContent:'center',fontSize:44}}>{t.emoji}</div>
+      <div style={{padding:14}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6}}>
+          <div onClick={onView} style={{fontSize:14,fontWeight:500,color:'#0A2540',flex:1}}>{t.title}</div>
+          <div style={{fontSize:15,fontWeight:600,color:'#0A2540',marginRight:6}}>${t.price}</div>
+        </div>
+        <div style={{fontSize:12,color:'#64748b',marginBottom:10,lineHeight:1.5}}>{t.desc.substring(0,60)}...</div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
+          <span style={{fontSize:12,color:'#64748b'}}>⭐ {t.rating} ({t.sales})</span>
+          <span className="badge" style={{background:'#f1f5f9',color:'#475569'}}>{t.cat}</span>
+        </div>
+        {owned
+          ?<div style={{background:'#f0fdf4',color:'#166534',textAlign:'center',padding:8,borderRadius:8,fontSize:12,fontWeight:500}}>✓ مملوك</div>
+          :<div style={{display:'flex',gap:6}}>
+            <button onClick={onBuy} className="btn btn-primary" style={{flex:1,fontSize:12,padding:8}}>شراء</button>
+            <button onClick={onCart} className="btn" style={{padding:'8px 10px',fontSize:14}}>🛒</button>
+          </div>
+        }
+      </div>
+    </div>
+  );
+}
+
+// ── NAV ──────────────────────────────────────────────────
+function Nav({page,setPage,user,cart,onLogout}){
+  return(
+    <nav style={{background:'#fff',borderBottom:'1px solid #e8ecf0',padding:'0 20px',position:'sticky',top:0,zIndex:100}}>
+      <div style={{maxWidth:1100,margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'space-between',height:58}}>
+        <div onClick={()=>setPage('landing')} style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer'}}>
+          <div style={{width:32,height:32,background:'#0A2540',borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontSize:16}}>🤖</div>
+          <span style={{fontSize:17,fontWeight:600,color:'#0A2540'}}>BotMarket</span>
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:4}}>
+          {[['landing','الرئيسية'],['marketplace','السوق'],['pricing','الأسعار']].map(([p,l])=>(
+            <button key={p} onClick={()=>setPage(p)} className="btn" style={{padding:'6px 14px',fontSize:13,background:page===p?'#f1f5f9':'',fontWeight:page===p?600:400}}>{l}</button>
+          ))}
+        </div>
+        <div style={{display:'flex',alignItems:'center',gap:8}}>
+          <button onClick={()=>setPage('cart')} className="btn" style={{position:'relative',padding:'7px 10px'}}>
+            🛒{cart.length>0&&<span style={{position:'absolute',top:2,right:2,width:16,height:16,background:'#ef4444',borderRadius:'50%',fontSize:9,color:'#fff',display:'flex',alignItems:'center',justifyContent:'center'}}>{cart.length}</span>}
+          </button>
+          {user
+            ?<><button onClick={()=>setPage('dashboard')} className="btn btn-primary" style={{fontSize:12,padding:'7px 14px'}}>{user.avatar} {user.name.split(' ')[0]}</button>
+              <button onClick={onLogout} className="btn" style={{fontSize:12,padding:'7px 12px'}}>خروج</button></>
+            :<button onClick={()=>setPage('auth')} className="btn btn-primary" style={{fontSize:13}}>دخول</button>
+          }
+        </div>
+      </div>
+    </nav>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────
+function App(){
+  const [page,setPage]=useState('landing');
+  const [user,setUser]=useState(()=>ls('bm_user'));
+  const [cart,setCart]=useState(()=>ls('bm_cart',[]));
+  const [purchases,setPurchases]=useState(()=>ls('bm_purchases',[]));
+  const [sub,setSub]=useState(()=>ls('bm_sub',null));
+  const [users,setUsers]=useState(()=>ls('bm_users',DEMO_USERS));
+  const [sellerTpls,setSellerTpls]=useState(()=>ls('bm_stpls',[]));
+  const [selectedTpl,setSelectedTpl]=useState(null);
+  const [authMode,setAuthMode]=useState('login');
+  const [yearly,setYearly]=useState(false);
+  const [catFilter,setCatFilter]=useState('الكل');
+  const [searchQ,setSearchQ]=useState('');
+  const [sortBy,setSortBy]=useState('newest');
+  const [dashTab,setDashTab]=useState('purchases');
+  const [showAddTpl,setShowAddTpl]=useState(false);
+  const [chatLog,setChatLog]=useState([]);
+  const [chatInput,setChatInput]=useState('');
+  const [loginForm,setLoginForm]=useState({email:'',pass:''});
+  const [regForm,setRegForm]=useState({name:'',email:'',pass:'',role:'BUYER'});
+  const [addForm,setAddForm]=useState({title:'',desc:'',price:'',cat:'دعم العملاء',emoji:'🤖'});
+
+  useEffect(()=>{lsSet('bm_user',user)},[user]);
+  useEffect(()=>{lsSet('bm_cart',cart)},[cart]);
+  useEffect(()=>{lsSet('bm_purchases',purchases)},[purchases]);
+  useEffect(()=>{lsSet('bm_sub',sub)},[sub]);
+  useEffect(()=>{lsSet('bm_users',users)},[users]);
+  useEffect(()=>{lsSet('bm_stpls',sellerTpls)},[sellerTpls]);
+
+  const allTpls=[...TEMPLATES,...sellerTpls];
+
+  const goPage=(p,extra={})=>{
+    if(extra.tab)setDashTab(extra.tab);
+    if(extra.mode)setAuthMode(extra.mode);
+    setPage(p);
+    window.scrollTo(0,0);
+  };
+
+  const doBuy=(id)=>{
+    if(!user){goPage('auth',{mode:'login'});return;}
+    const t=allTpls.find(x=>x.id===id);
+    if(!t)return;
+    if(purchases.find(p=>p.id===id)){notify('اشتريت هذا القالب مسبقاً','info');return;}
+    setPurchases(prev=>[...prev,{...t,purchasedAt:new Date().toISOString()}]);
+    setCart(prev=>prev.filter(i=>i.id!==id));
+    notify('تم الشراء بنجاح! 🎉');
+  };
+
+  const doCart=(id)=>{
+    const t=allTpls.find(x=>x.id===id);
+    if(!t)return;
+    if(cart.find(i=>i.id===id)){notify('موجود في السلة','info');return;}
+    setCart(prev=>[...prev,t]);
+    notify('تم إضافته للسلة ✓');
+  };
+
+  const doLogin=()=>{
+    const u=users.find(x=>x.email===loginForm.email&&x.pass===loginForm.pass);
+    if(!u){notify('بيانات خاطئة','error');return;}
+    setUser(u);
+    const tab=u.role==='ADMIN'?'stats':u.role==='SELLER'?'myTpls':'purchases';
+    setDashTab(tab);
+    notify('مرحباً '+u.name+'!');
+    goPage('dashboard');
+  };
+
+  const doRegister=()=>{
+    if(!regForm.name||!regForm.email||!regForm.pass){notify('يرجى ملء جميع الحقول','error');return;}
+    if(users.find(x=>x.email===regForm.email)){notify('البريد مسجل مسبقاً','error');return;}
+    const u={id:'u'+Date.now(),email:regForm.email,pass:regForm.pass,name:regForm.name,role:regForm.role,avatar:regForm.name[0]};
+    setUsers(prev=>[...prev,u]);
+    setUser(u);
+    notify('تم إنشاء الحساب!');
+    goPage('dashboard');
+  };
+
+  const doLogout=()=>{setUser(null);notify('تم تسجيل الخروج');goPage('landing');};
+
+  const doSubscribe=(planId)=>{
+    if(!user){goPage('auth',{mode:'login'});return;}
+    const p=PLANS.find(x=>x.id===planId);
+    setSub({...p});
+    notify('تم الاشتراك في '+p.name+' ✓');
+    goPage('dashboard',{tab:'sub'});
+  };
+
+  const doCheckout=()=>{
+    if(!user){goPage('auth',{mode:'login'});return;}
+    const total=cart.reduce((s,i)=>s+i.price,0);
+    setPurchases(prev=>[...prev,...cart.filter(i=>!prev.find(p=>p.id===i.id)).map(t=>({...t,purchasedAt:new Date().toISOString()}))]);
+    setCart([]);
+    notify('تم الدفع بنجاح! $'+total+' 🎉');
+    goPage('dashboard',{tab:'purchases'});
+  };
+
+  const sendChat=(tplId)=>{
+    if(!chatInput.trim())return;
+    const msg=chatInput;
+    setChatInput('');
+    if(chatLog.length===0){
+      const t=allTpls.find(x=>x.id===tplId);
+      setChatLog([{from:'bot',text:`مرحباً! أنا ${t?.title}. كيف يمكنني مساعدتك؟`},{from:'user',text:msg}]);
+    }else{
+      setChatLog(prev=>[...prev,{from:'user',text:msg}]);
+    }
+    setTimeout(()=>{
+      setChatLog(prev=>[...prev,{from:'bot',text:`شكراً على سؤالك عن "${msg.substring(0,20)}". هذا رد تجريبي يوضح آلية عمل البوت!`}]);
+    },700);
+  };
+
+  const doAddTemplate=()=>{
+    if(!addForm.title||!addForm.price){notify('يرجى ملء الحقول المطلوبة','error');return;}
+    const t={id:'st'+Date.now(),title:addForm.title,desc:addForm.desc,price:parseFloat(addForm.price)||0,cat:addForm.cat,emoji:addForm.emoji||'🤖',sellerId:user.id,seller:user.name,rating:0,sales:0,status:'pending',tags:[]};
+    setSellerTpls(prev=>[...prev,t]);
+    setAddForm({title:'',desc:'',price:'',cat:'دعم العملاء',emoji:'🤖'});
+    setShowAddTpl(false);
+    notify('تم رفع القالب! قيد المراجعة ✓');
+  };
+
+  // ── PAGES ───────────────────────────────────────────────
+
+  // LANDING
+  if(page==='landing') return(<>
+    <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+    <div style={{background:'linear-gradient(135deg,#0A2540,#1a3a5c)',padding:'70px 20px 50px',textAlign:'center'}}>
+      <div style={{display:'inline-block',background:'rgba(99,102,241,0.15)',border:'1px solid rgba(99,102,241,0.3)',borderRadius:20,padding:'5px 16px',fontSize:12,color:'#a5b4fc',marginBottom:20}}>● المنصة الأولى عربياً لقوالب الشات بوت</div>
+      <h1 style={{fontSize:'clamp(1.8rem,4vw,3rem)',fontWeight:700,color:'#fff',margin:'0 0 16px',lineHeight:1.25}}>
+        قوالب شات بوت تبيع<br/><span style={{color:'#a5b4fc'}}>وتخدم على مدار الساعة</span>
+      </h1>
+      <p style={{fontSize:15,color:'rgba(255,255,255,0.6)',maxWidth:500,margin:'0 auto 32px',lineHeight:1.7}}>اشترِ قالب جاهز، خصّصه، وأضفه لموقعك في دقائق. أو بِع قوالبك واكسب دخلاً شهرياً.</p>
+      <div style={{display:'flex',gap:12,justifyContent:'center',flexWrap:'wrap'}}>
+        <button onClick={()=>goPage('marketplace')} className="btn btn-accent" style={{fontSize:14,padding:'11px 28px'}}>تصفح القوالب ←</button>
+        <button onClick={()=>goPage('auth',{mode:'register'})} className="btn" style={{fontSize:14,padding:'11px 28px',background:'rgba(255,255,255,0.1)',color:'#fff',borderColor:'rgba(255,255,255,0.2)'}}>ابدأ مجاناً</button>
+      </div>
+      <div style={{display:'flex',gap:40,justifyContent:'center',marginTop:48,flexWrap:'wrap'}}>
+        {[['2,400+','قالب'],['18K+','مستخدم'],['94%','رضا العملاء'],['$2.4M','مبيعات']].map(([n,l])=>(
+          <div key={n} style={{textAlign:'center'}}><div style={{fontSize:26,fontWeight:700,color:'#fff'}}>{n}</div><div style={{fontSize:12,color:'rgba(255,255,255,0.5)',marginTop:2}}>{l}</div></div>
+        ))}
+      </div>
+    </div>
+    <div style={{maxWidth:1100,margin:'0 auto',padding:'50px 20px'}}>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:16,marginBottom:50}}>
+        {[['🤖','قوالب AI جاهزة','أكثر من 2400 قالب بأحدث تقنيات الذكاء الاصطناعي'],['👁','معاينة مباشرة','جرب البوت قبل الشراء'],['🏷','تسعير مرن','شراء مرة أو اشتراك شهري أو بيع قوالبك'],['📊','لوحة تحليلات','تتبع الأداء لحظة بلحظة']].map(([ic,t,d])=>(
+          <div key={t} className="card" style={{padding:20}}>
+            <div style={{fontSize:24,marginBottom:12}}>{ic}</div>
+            <div style={{fontSize:14,fontWeight:600,color:'#0A2540',marginBottom:6}}>{t}</div>
+            <div style={{fontSize:13,color:'#64748b',lineHeight:1.6}}>{d}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:24,flexWrap:'wrap',gap:12}}>
+        <h2 style={{fontSize:22,fontWeight:700,color:'#0A2540'}}>الأكثر مبيعاً</h2>
+        <button onClick={()=>goPage('marketplace')} className="btn" style={{fontSize:13}}>عرض الكل ←</button>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:16}}>
+        {TEMPLATES.slice(0,4).map(t=><TplCard key={t.id} t={t} onBuy={()=>doBuy(t.id)} onCart={()=>doCart(t.id)} onView={()=>{setSelectedTpl(t.id);setChatLog([]);goPage('detail');}} owned={purchases.find(p=>p.id===t.id)}/>)}
+      </div>
+    </div>
+    <div style={{background:'#0A2540',padding:'60px 20px',textAlign:'center'}}>
+      <h2 style={{fontSize:26,fontWeight:700,color:'#fff',marginBottom:12}}>جاهز تبدأ؟</h2>
+      <p style={{color:'rgba(255,255,255,0.55)',fontSize:14,marginBottom:28}}>انضم لأكثر من 18,000 مستخدم</p>
+      <button onClick={()=>goPage('pricing')} className="btn btn-accent" style={{fontSize:14,padding:'11px 30px'}}>ابدأ الآن</button>
+    </div>
+  </>);
+
+  // MARKETPLACE
+  if(page==='marketplace'){
+    let list=allTpls.filter(t=>{
+      const mc=catFilter==='الكل'||t.cat===catFilter;
+      const ms=!searchQ||t.title.includes(searchQ)||t.desc.includes(searchQ);
+      return mc&&ms;
+    });
+    if(sortBy==='popular')list.sort((a,b)=>b.sales-a.sales);
+    else if(sortBy==='price_asc')list.sort((a,b)=>a.price-b.price);
+    else if(sortBy==='price_desc')list.sort((a,b)=>b.price-a.price);
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{maxWidth:1100,margin:'0 auto',padding:'28px 20px'}}>
+        <h1 style={{fontSize:22,fontWeight:700,color:'#0A2540',marginBottom:4}}>سوق القوالب</h1>
+        <p style={{fontSize:13,color:'#64748b',marginBottom:20}}>{list.length} قالب متاح</p>
+        <div style={{display:'flex',gap:10,marginBottom:16,flexWrap:'wrap',alignItems:'center'}}>
+          <input value={searchQ} onChange={e=>setSearchQ(e.target.value)} placeholder="ابحث عن قالب..." style={{flex:1,minWidth:180}}/>
+          <select value={sortBy} onChange={e=>setSortBy(e.target.value)} style={{width:'auto',minWidth:140}}>
+            <option value="newest">الأحدث</option>
+            <option value="popular">الأكثر مبيعاً</option>
+            <option value="price_asc">السعر ↑</option>
+            <option value="price_desc">السعر ↓</option>
+          </select>
+        </div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:24}}>
+          {CATS.map(c=><button key={c} onClick={()=>setCatFilter(c)} className="btn" style={{fontSize:12,padding:'5px 14px',borderRadius:20,background:catFilter===c?'#0A2540':'#fff',color:catFilter===c?'#fff':'#64748b',borderColor:catFilter===c?'#0A2540':'#e2e8f0'}}>{c}</button>)}
+        </div>
+        {list.length===0
+          ?<div style={{textAlign:'center',padding:'60px 20px',color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>🔍</div><p>لا توجد نتائج</p></div>
+          :<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))',gap:16}}>
+            {list.map(t=><TplCard key={t.id} t={t} onBuy={()=>doBuy(t.id)} onCart={()=>doCart(t.id)} onView={()=>{setSelectedTpl(t.id);setChatLog([]);goPage('detail');}} owned={purchases.find(p=>p.id===t.id)}/>)}
+          </div>
+        }
+      </div>
+    </>);
+  }
+
+  // DETAIL
+  if(page==='detail'){
+    const t=allTpls.find(x=>x.id===selectedTpl);
+    if(!t)return null;
+    const owned=purchases.find(p=>p.id===t.id);
+    const msgs=chatLog.length?chatLog:[{from:'bot',text:`مرحباً! أنا ${t.title}. كيف يمكنني مساعدتك؟`}];
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{maxWidth:1000,margin:'0 auto',padding:'24px 20px'}}>
+        <button onClick={()=>goPage('marketplace')} className="btn" style={{marginBottom:20,fontSize:13}}>← العودة للسوق</button>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 310px',gap:24,alignItems:'start'}}>
+          <div>
+            <div style={{fontSize:52,marginBottom:14}}>{t.emoji}</div>
+            <h1 style={{fontSize:22,fontWeight:700,color:'#0A2540',marginBottom:8}}>{t.title}</h1>
+            <p style={{fontSize:14,color:'#64748b',lineHeight:1.7,marginBottom:16}}>{t.desc}</p>
+            <div style={{display:'flex',gap:16,fontSize:13,color:'#64748b',marginBottom:24,flexWrap:'wrap'}}>
+              <span>⭐ {t.rating}</span><span>📦 {t.sales} مبيعة</span><span>👤 {t.seller}</span>
+            </div>
+            <div className="card" style={{overflow:'hidden',padding:0}}>
+              <div style={{background:'#0A2540',padding:'10px 14px',display:'flex',alignItems:'center',gap:8}}>
+                <div style={{width:8,height:8,borderRadius:'50%',background:'#22c55e'}}/>
+                <span style={{color:'#fff',fontSize:12,fontWeight:500}}>معاينة مباشرة — {t.title}</span>
+              </div>
+              <div style={{height:220,overflowY:'auto',padding:14,display:'flex',flexDirection:'column',gap:8}}>
+                {msgs.map((m,i)=>(
+                  <div key={i} style={{display:'flex',justifyContent:m.from==='user'?'flex-start':'flex-end'}}>
+                    <div style={{background:m.from==='bot'?'#0A2540':'#6366f1',color:'#fff',padding:'8px 12px',borderRadius:m.from==='bot'?'10px 10px 4px 10px':'10px 10px 10px 4px',maxWidth:'75%',fontSize:13,lineHeight:1.5}}>{m.text}</div>
+                  </div>
+                ))}
+              </div>
+              <div style={{padding:'10px 14px',borderTop:'1px solid #e2e8f0',display:'flex',gap:8}}>
+                <input value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==='Enter'&&sendChat(t.id)} placeholder="اكتب رسالة..."/>
+                <button onClick={()=>sendChat(t.id)} className="btn btn-primary" style={{padding:'8px 14px',fontSize:13,whiteSpace:'nowrap'}}>إرسال</button>
+              </div>
+            </div>
+          </div>
+          <div className="card" style={{position:'sticky',top:70}}>
+            <div style={{fontSize:32,fontWeight:700,color:'#0A2540',marginBottom:4}}>${t.price}</div>
+            <div style={{fontSize:12,color:'#94a3b8',marginBottom:20}}>دفع مرة واحدة</div>
+            {owned
+              ?<div style={{background:'#f0fdf4',color:'#166534',textAlign:'center',padding:12,borderRadius:8,fontSize:13,fontWeight:600}}>✓ تملك هذا القالب</div>
+              :<><button onClick={()=>doBuy(t.id)} className="btn btn-primary" style={{width:'100%',marginBottom:8,padding:11,fontSize:14}}>اشترِ الآن — ${t.price}</button>
+                <button onClick={()=>doCart(t.id)} className="btn" style={{width:'100%',padding:10,fontSize:13}}>أضف للسلة 🛒</button></>
+            }
+            <div style={{borderTop:'1px solid #f1f5f9',marginTop:16,paddingTop:14}}>
+              {['وصول فوري','كود قابل للتخصيص','توثيق شامل','دعم 30 يوم','تحديثات مجانية'].map(f=>(
+                <div key={f} style={{display:'flex',alignItems:'center',gap:8,fontSize:12,color:'#475569',marginBottom:8}}>✅ {f}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </>);
+  }
+
+  // PRICING
+  if(page==='pricing') return(<>
+    <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+    <div style={{maxWidth:1000,margin:'0 auto',padding:'50px 20px',textAlign:'center'}}>
+      <h1 style={{fontSize:26,fontWeight:700,color:'#0A2540',marginBottom:8}}>باقات تناسب كل احتياج</h1>
+      <p style={{fontSize:14,color:'#64748b',marginBottom:28}}>ابدأ مجاناً وسع مع نمو أعمالك</p>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,marginBottom:36}}>
+        <span style={{fontSize:13,color:yearly?'#94a3b8':'#0A2540',fontWeight:yearly?400:600}}>شهري</span>
+        <div onClick={()=>setYearly(y=>!y)} style={{width:44,height:24,background:yearly?'#0A2540':'#e2e8f0',borderRadius:12,cursor:'pointer',position:'relative',transition:'background .2s'}}>
+          <div style={{width:18,height:18,background:'#fff',borderRadius:'50%',position:'absolute',top:3,right:yearly?3:23,transition:'right .2s',boxShadow:'0 1px 4px rgba(0,0,0,0.2)'}}/>
+        </div>
+        <span style={{fontSize:13,color:yearly?'#0A2540':'#94a3b8',fontWeight:yearly?600:400}}>سنوي <span style={{background:'#dcfce7',color:'#166534',fontSize:10,padding:'2px 7px',borderRadius:10}}>وفر 20%</span></span>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:18,textAlign:'right'}}>
+        {PLANS.map(p=>{
+          const price=yearly?Math.round(p.yr/12):p.price;
+          const isCurrent=sub&&sub.id===p.id;
+          return(
+            <div key={p.id} className="card" style={{background:p.popular?'#0A2540':'#fff',borderColor:p.popular?'#0A2540':'#e8ecf0',position:'relative',padding:24}}>
+              {p.popular&&<div style={{position:'absolute',top:-10,right:'50%',transform:'translateX(50%)',background:'#6366f1',color:'#fff',fontSize:11,fontWeight:600,padding:'3px 14px',borderRadius:10}}>الأكثر شيوعاً</div>}
+              <div style={{fontSize:16,fontWeight:600,color:p.popular?'#fff':'#0A2540',marginBottom:6}}>{p.name}</div>
+              <div style={{fontSize:34,fontWeight:700,color:p.popular?'#fff':'#0A2540'}}>${price}<span style={{fontSize:13,fontWeight:400,color:p.popular?'rgba(255,255,255,0.5)':'#94a3b8'}}>/شهر</span></div>
+              <div style={{borderTop:p.popular?'1px solid rgba(255,255,255,0.1)':'1px solid #f1f5f9',margin:'16px 0',paddingTop:14}}>
+                {p.features.map(f=><div key={f} style={{fontSize:13,color:p.popular?'rgba(255,255,255,0.8)':'#475569',marginBottom:8,display:'flex',alignItems:'center',gap:7}}>✅ {f}</div>)}
+              </div>
+              <button onClick={()=>doSubscribe(p.id)} className={`btn ${p.popular?'btn-accent':''}`} style={{width:'100%',padding:11,fontSize:13,marginTop:8,...(!p.popular?{borderColor:'#0A2540',color:'#0A2540'}:{})}}>
+                {isCurrent?'✓ مشترك حالياً':'اشترك الآن'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </>);
+
+  // AUTH
+  if(page==='auth'){
+    const isLogin=authMode==='login';
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{minHeight:'70vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'30px 20px'}}>
+        <div className="card" style={{width:'100%',maxWidth:400,padding:32}}>
+          <div style={{textAlign:'center',marginBottom:24}}>
+            <div style={{fontSize:30,marginBottom:8}}>🤖</div>
+            <h2 style={{fontSize:18,fontWeight:700,color:'#0A2540'}}>{isLogin?'مرحباً بعودتك':'إنشاء حساب جديد'}</h2>
+          </div>
+          {!isLogin&&<div style={{marginBottom:12}}>
+            <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>الاسم</label>
+            <input value={regForm.name} onChange={e=>setRegForm(f=>({...f,name:e.target.value}))} placeholder="اسمك الكريم"/>
+          </div>}
+          <div style={{marginBottom:12}}>
+            <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>البريد الإلكتروني</label>
+            <input type="email" value={isLogin?loginForm.email:regForm.email} onChange={e=>isLogin?setLoginForm(f=>({...f,email:e.target.value})):setRegForm(f=>({...f,email:e.target.value}))} placeholder="email@example.com"/>
+          </div>
+          <div style={{marginBottom:isLogin?24:12}}>
+            <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>كلمة المرور</label>
+            <input type="password" value={isLogin?loginForm.pass:regForm.pass} onChange={e=>isLogin?setLoginForm(f=>({...f,pass:e.target.value})):setRegForm(f=>({...f,pass:e.target.value}))} placeholder="••••••••"/>
+          </div>
+          {!isLogin&&<div style={{marginBottom:20}}>
+            <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:8}}>نوع الحساب</label>
+            <div style={{display:'flex',gap:8}}>
+              {[['BUYER','مشتري'],['SELLER','بائع']].map(([v,l])=>(
+                <button key={v} onClick={()=>setRegForm(f=>({...f,role:v}))} className="btn" style={{flex:1,padding:9,fontSize:13,...(regForm.role===v?{border:'2px solid #0A2540',fontWeight:600}:{})}}>{l}</button>
+              ))}
+            </div>
+          </div>}
+          <button onClick={isLogin?doLogin:doRegister} className="btn btn-primary" style={{width:'100%',padding:11,fontSize:14,marginBottom:14}}>
+            {isLogin?'تسجيل الدخول':'إنشاء الحساب'}
+          </button>
+          <p style={{textAlign:'center',fontSize:13,color:'#64748b'}}>
+            {isLogin?'ليس لديك حساب؟':'لديك حساب؟'}
+            <button onClick={()=>setAuthMode(isLogin?'register':'login')} style={{background:'none',border:'none',color:'#6366f1',cursor:'pointer',fontSize:13,fontWeight:600,marginRight:4}}>{isLogin?'سجل مجاناً':'سجل دخولك'}</button>
+          </p>
+          {isLogin&&<div style={{background:'#f8fafc',borderRadius:8,padding:12,marginTop:16,textAlign:'center'}}>
+            <p style={{fontSize:11,color:'#94a3b8',marginBottom:6}}>حسابات تجريبية — كلمة المرور: 123456</p>
+            {DEMO_USERS.map(u=>(
+              <button key={u.id} onClick={()=>setLoginForm({email:u.email,pass:'123456'})} style={{display:'block',width:'100%',background:'none',border:'none',fontSize:12,color:'#6366f1',cursor:'pointer',padding:'2px 0'}}>
+                {u.email} ({u.role==='BUYER'?'مشتري':u.role==='SELLER'?'بائع':'أدمن'})
+              </button>
+            ))}
+          </div>}
+        </div>
+      </div>
+    </>);
+  }
+
+  // DASHBOARD
+  if(page==='dashboard'){
+    if(!user)return goPage('auth');
+    const myTpls=sellerTpls.filter(t=>t.sellerId===user.id);
+    const pendingTpls=sellerTpls.filter(t=>t.status==='pending');
+    const tabs={BUYER:[['purchases','مشترياتي'],['sub','اشتراكي']],SELLER:[['myTpls','قوالبي'],['earnings','أرباحي']],ADMIN:[['stats','الإحصائيات'],['allusers','المستخدمون'],['pending','قيد المراجعة']]}[user.role]||[];
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{maxWidth:1000,margin:'0 auto',padding:'24px 20px'}}>
+        <div style={{background:'#0A2540',borderRadius:12,padding:'20px 24px',marginBottom:24,display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:12}}>
+          <div style={{display:'flex',alignItems:'center',gap:12}}>
+            <div style={{width:40,height:40,background:'rgba(99,102,241,0.3)',borderRadius:10,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,color:'#fff',fontWeight:600}}>{user.avatar}</div>
+            <div><div style={{color:'#fff',fontWeight:600,fontSize:15}}>{user.name}</div><div style={{color:'rgba(255,255,255,0.5)',fontSize:12}}>{user.role==='BUYER'?'مشتري':user.role==='SELLER'?'بائع':'مدير النظام'}</div></div>
+          </div>
+          {user.role==='SELLER'&&<button onClick={()=>setShowAddTpl(true)} className="btn btn-accent" style={{fontSize:13}}>+ رفع قالب</button>}
+        </div>
+        <div style={{display:'flex',gap:4,borderBottom:'1px solid #e2e8f0',marginBottom:22}}>
+          {tabs.map(([id,l])=>(
+            <button key={id} onClick={()=>setDashTab(id)} className="btn" style={{border:'none',borderRadius:0,borderBottom:`2px solid ${dashTab===id?'#0A2540':'transparent'}`,padding:'9px 16px',fontSize:13,fontWeight:dashTab===id?600:400,color:dashTab===id?'#0A2540':'#64748b'}}>{l}</button>
+          ))}
+        </div>
+
+        {dashTab==='purchases'&&(
+          purchases.length===0
+            ?<div style={{textAlign:'center',padding:50,color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>🛒</div><p>لا توجد مشتريات بعد</p><button onClick={()=>goPage('marketplace')} className="btn btn-primary" style={{marginTop:12}}>تصفح القوالب</button></div>
+            :<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:14}}>
+              {purchases.map(p=><div key={p.id} className="card"><div style={{fontSize:28,marginBottom:8}}>{p.emoji}</div><div style={{fontSize:13,fontWeight:600,color:'#0A2540',marginBottom:4}}>{p.title}</div><div style={{fontSize:12,color:'#64748b'}}>{p.cat}</div><div style={{marginTop:10,fontSize:13,fontWeight:600}}>${p.price}</div></div>)}
+            </div>
+        )}
+
+        {dashTab==='sub'&&(
+          sub
+            ?<div className="card" style={{background:'#0A2540',borderColor:'#0A2540',maxWidth:360,padding:24}}>
+              <div style={{fontSize:12,color:'rgba(255,255,255,0.5)',marginBottom:4}}>اشتراكك الحالي</div>
+              <div style={{fontSize:22,fontWeight:600,color:'#fff',marginBottom:8}}>{sub.name}</div>
+              <div style={{fontSize:30,fontWeight:700,color:'#fff'}}>${sub.price}<span style={{fontSize:13,fontWeight:400,color:'rgba(255,255,255,0.5)'}}>/شهر</span></div>
+              <button onClick={()=>{setSub(null);notify('تم إلغاء الاشتراك')}} className="btn" style={{marginTop:16,background:'rgba(255,255,255,0.1)',color:'#fff',borderColor:'rgba(255,255,255,0.2)',fontSize:12}}>إلغاء الاشتراك</button>
+            </div>
+            :<div style={{textAlign:'center',padding:50,color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>💎</div><p>لا يوجد اشتراك نشط</p><button onClick={()=>goPage('pricing')} className="btn btn-primary" style={{marginTop:12}}>عرض الباقات</button></div>
+        )}
+
+        {dashTab==='myTpls'&&(<>
+          <div style={{marginBottom:16}}><button onClick={()=>setShowAddTpl(true)} className="btn btn-primary" style={{fontSize:13}}>+ رفع قالب جديد</button></div>
+          {myTpls.length===0
+            ?<div style={{textAlign:'center',padding:50,color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>📦</div><p>لم ترفع أي قوالب بعد</p></div>
+            :<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:14}}>
+              {myTpls.map(t=><div key={t.id} className="card"><div style={{fontSize:28,marginBottom:8}}>{t.emoji}</div><div style={{fontSize:13,fontWeight:600,color:'#0A2540'}}>{t.title}</div><div style={{fontSize:12,color:'#64748b',marginTop:4}}>${t.price}</div><span className="badge" style={{marginTop:8,background:t.status==='published'?'#f0fdf4':'#fef9c3',color:t.status==='published'?'#166534':'#854d0e'}}>{t.status==='published'?'منشور':'قيد المراجعة'}</span></div>)}
+            </div>
+          }
+        </>)}
+
+        {dashTab==='earnings'&&(()=>{
+          const earned=myTpls.reduce((s,t)=>{const sold=purchases.filter(p=>p.id===t.id).length;return s+sold*t.price*0.7},0);
+          return<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:14}}>
+            {[['💰',`$${earned.toFixed(0)}`,'إجمالي الأرباح'],['📦',myTpls.length,'القوالب'],['🛒',myTpls.reduce((s,t)=>s+purchases.filter(p=>p.id===t.id).length,0),'المبيعات'],['🏷','30%','عمولة المنصة']].map(([ic,v,l])=>(
+              <div key={l} className="card"><div style={{fontSize:24,marginBottom:8}}>{ic}</div><div style={{fontSize:22,fontWeight:700,color:'#0A2540'}}>{v}</div><div style={{fontSize:12,color:'#64748b',marginTop:4}}>{l}</div></div>
+            ))}
+          </div>;
+        })()}
+
+        {dashTab==='stats'&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:14}}>
+          {[['👥',users.length,'المستخدمون'],['📦',allTpls.length,'القوالب'],['💰','$'+purchases.reduce((s,p)=>s+p.price,0),'الإيرادات'],['💎',sub?1:0,'اشتراكات نشطة']].map(([ic,v,l])=>(
+            <div key={l} className="card"><div style={{fontSize:24,marginBottom:8}}>{ic}</div><div style={{fontSize:22,fontWeight:700,color:'#0A2540'}}>{v}</div><div style={{fontSize:12,color:'#64748b',marginTop:4}}>{l}</div></div>
+          ))}
+        </div>}
+
+        {dashTab==='allusers'&&<div className="card" style={{overflow:'auto',padding:0}}>
+          <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+            <thead><tr style={{background:'#f8fafc'}}>
+              {['الاسم','البريد','الدور'].map(h=><th key={h} style={{padding:'12px 14px',textAlign:'right',color:'#64748b',fontWeight:500,borderBottom:'1px solid #e2e8f0'}}>{h}</th>)}
+            </tr></thead>
+            <tbody>{users.map(u=>(
+              <tr key={u.id} style={{borderBottom:'1px solid #f1f5f9'}}>
+                <td style={{padding:'11px 14px',fontWeight:600,color:'#0A2540'}}>{u.name}</td>
+                <td style={{padding:'11px 14px',color:'#64748b'}}>{u.email}</td>
+                <td style={{padding:'11px 14px'}}><span className="badge" style={{background:u.role==='ADMIN'?'#fee2e2':u.role==='SELLER'?'#ede9fe':'#eff6ff',color:u.role==='ADMIN'?'#991b1b':u.role==='SELLER'?'#5b21b6':'#1d4ed8'}}>{u.role==='ADMIN'?'أدمن':u.role==='SELLER'?'بائع':'مشتري'}</span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>}
+
+        {dashTab==='pending'&&(
+          pendingTpls.length===0
+            ?<div style={{textAlign:'center',padding:50,color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>✅</div><p>لا يوجد قوالب قيد المراجعة</p></div>
+            :<div style={{display:'flex',flexDirection:'column',gap:10}}>
+              {pendingTpls.map(t=>(
+                <div key={t.id} className="card" style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:10}}>
+                  <div style={{display:'flex',gap:12,alignItems:'center'}}>
+                    <div style={{fontSize:24}}>{t.emoji}</div>
+                    <div><div style={{fontSize:13,fontWeight:600,color:'#0A2540'}}>{t.title}</div><div style={{fontSize:12,color:'#64748b'}}>{t.seller} · ${t.price}</div></div>
+                  </div>
+                  <div style={{display:'flex',gap:6}}>
+                    <button onClick={()=>{setSellerTpls(prev=>prev.map(x=>x.id===t.id?{...x,status:'published'}:x));notify('تم نشر القالب ✓')}} className="btn" style={{fontSize:12,padding:'6px 14px',background:'#f0fdf4',color:'#166534',borderColor:'#86efac'}}>قبول</button>
+                    <button onClick={()=>{setSellerTpls(prev=>prev.filter(x=>x.id!==t.id));notify('تم رفض القالب')}} className="btn" style={{fontSize:12,padding:'6px 14px',background:'#fee2e2',color:'#991b1b',borderColor:'#fca5a5'}}>رفض</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+        )}
+      </div>
+
+      {showAddTpl&&(
+        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.4)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:200,padding:20}}>
+          <div className="card" style={{width:'100%',maxWidth:440,maxHeight:'90vh',overflowY:'auto',padding:28}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:20}}>
+              <h3 style={{fontSize:16,fontWeight:700,color:'#0A2540'}}>رفع قالب جديد</h3>
+              <button onClick={()=>setShowAddTpl(false)} className="btn" style={{padding:'5px 8px'}}>✕</button>
+            </div>
+            {[['العنوان *','title','text','اسم القالب'],['الوصف','desc','text','وصف القالب'],['السعر (USD) *','price','number','29'],['الإيموجي','emoji','text','🤖']].map(([l,k,tp,ph])=>(
+              <div key={k} style={{marginBottom:12}}>
+                <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>{l}</label>
+                <input type={tp} placeholder={ph} value={addForm[k]} onChange={e=>setAddForm(f=>({...f,[k]:e.target.value}))}/>
+              </div>
+            ))}
+            <div style={{marginBottom:16}}>
+              <label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>الفئة</label>
+              <select value={addForm.cat} onChange={e=>setAddForm(f=>({...f,cat:e.target.value}))}>
+                {CATS.filter(c=>c!=='الكل').map(c=><option key={c}>{c}</option>)}
+              </select>
+            </div>
+            <button onClick={doAddTemplate} className="btn btn-primary" style={{width:'100%',padding:11,fontSize:14}}>رفع القالب</button>
+          </div>
+        </div>
+      )}
+    </>);
+  }
+
+  // CART
+  if(page==='cart'){
+    const total=cart.reduce((s,i)=>s+i.price,0);
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{maxWidth:650,margin:'0 auto',padding:'28px 20px'}}>
+        <h1 style={{fontSize:20,fontWeight:700,color:'#0A2540',marginBottom:20}}>سلة المشتريات ({cart.length})</h1>
+        {cart.length===0
+          ?<div style={{textAlign:'center',padding:50,color:'#94a3b8'}}><div style={{fontSize:40,marginBottom:12}}>🛒</div><p>سلتك فارغة</p><button onClick={()=>goPage('marketplace')} className="btn btn-primary" style={{marginTop:12}}>تصفح القوالب</button></div>
+          :<><div style={{display:'flex',flexDirection:'column',gap:10,marginBottom:20}}>
+            {cart.map(item=>(
+              <div key={item.id} className="card" style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
+                <div style={{display:'flex',gap:12,alignItems:'center'}}><div style={{fontSize:24}}>{item.emoji}</div><div><div style={{fontSize:13,fontWeight:600,color:'#0A2540'}}>{item.title}</div><div style={{fontSize:12,color:'#64748b'}}>{item.cat}</div></div></div>
+                <div style={{display:'flex',alignItems:'center',gap:10}}><span style={{fontSize:15,fontWeight:600}}>${item.price}</span><button onClick={()=>setCart(prev=>prev.filter(i=>i.id!==item.id))} className="btn" style={{padding:'5px 8px',fontSize:12}}>✕</button></div>
+              </div>
+            ))}
+          </div>
+          <div className="card" style={{background:'#f8fafc'}}>
+            <div style={{display:'flex',justifyContent:'space-between',fontSize:15,fontWeight:700,marginBottom:14}}><span>الإجمالي</span><span>${total}</span></div>
+            <button onClick={()=>goPage('checkout')} className="btn btn-primary" style={{width:'100%',padding:11,fontSize:14}}>إتمام الشراء ←</button>
+          </div></>
+        }
+      </div>
+    </>);
+  }
+
+  // CHECKOUT
+  if(page==='checkout'){
+    const total=cart.reduce((s,i)=>s+i.price,0);
+    return(<>
+      <Nav page={page} setPage={goPage} user={user} cart={cart} onLogout={doLogout}/>
+      <div style={{maxWidth:480,margin:'0 auto',padding:'28px 20px'}}>
+        <h1 style={{fontSize:20,fontWeight:700,color:'#0A2540',marginBottom:20}}>إتمام الدفع</h1>
+        <div className="card" style={{background:'#f8fafc',marginBottom:16}}>
+          {cart.map(i=><div key={i.id} style={{display:'flex',justifyContent:'space-between',fontSize:13,color:'#475569',marginBottom:6}}><span>{i.title}</span><span>${i.price}</span></div>)}
+          <div style={{borderTop:'1px solid #e2e8f0',paddingTop:8,marginTop:6,display:'flex',justifyContent:'space-between',fontWeight:700,color:'#0A2540'}}><span>الإجمالي</span><span>${total}</span></div>
+        </div>
+        <div className="card" style={{marginBottom:14}}>
+          {[['الاسم على البطاقة','text','اسمك'],['رقم البطاقة','text','4242 4242 4242 4242'],['تاريخ الانتهاء','text','MM/YY'],['CVV','text','123']].map(([l,t,ph])=>(
+            <div key={l} style={{marginBottom:12}}><label style={{fontSize:12,color:'#64748b',display:'block',marginBottom:4}}>{l}</label><input type={t} placeholder={ph} defaultValue={l==='رقم البطاقة'?'4242 4242 4242 4242':''}/></div>
+          ))}
+        </div>
+        <div style={{background:'#f0fdf4',border:'1px solid #86efac',borderRadius:8,padding:'10px 12px',fontSize:12,color:'#166534',marginBottom:14}}>✅ بيانات تجريبية — لا يوجد دفع حقيقي</div>
+        <button onClick={doCheckout} className="btn btn-primary" style={{width:'100%',padding:12,fontSize:14}}>ادفع ${total} الآن</button>
+      </div>
+    </>);
+  }
+
+  return null;
+}
+
+const root=ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App/>);
+</script>
+</body>
+</html>
